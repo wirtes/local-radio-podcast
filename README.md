@@ -67,6 +67,87 @@ Stop and remove the container with `docker compose down`; the host library and c
 
 If your library uses symlinks, mount their targets at the paths those links resolve to inside the container as well. Podcast IDs and episode GUIDs are derived from absolute paths: moving an existing installation to `/podcasts` changes those IDs and feed URLs, so clients may need to resubscribe and may download episodes again. To preserve IDs, mount the library at its previous absolute path inside the container and use that path for `feed.root_directory` and the Compose mount target instead of `/podcasts`.
 
+## Mount a Network Library Persistently on Debian
+
+Mount the remote share on the Debian Docker host first, then bind that directory into the container. This example uses an SMB/CIFS share from a NAS, Windows server, or Samba server. Replace `192.168.1.50` and `Radio` with your server address and share name. The server must grant the account read access to the library.
+
+Install the mount helper and create a mount point:
+
+```sh
+sudo apt update
+sudo apt install -y cifs-utils
+sudo mkdir -p /mnt/radio-library
+sudo install -m 600 /dev/null /etc/radio-library.credentials
+sudo nano /etc/radio-library.credentials
+```
+
+Enter the share credentials in that root-only file:
+
+```ini
+username=YOUR_SHARE_USERNAME
+password=YOUR_SHARE_PASSWORD
+# Optional, if required by your server:
+# domain=YOUR_DOMAIN
+```
+
+Edit `/etc/fstab` with `sudo nano /etc/fstab` and add this as **one line**:
+
+```fstab
+//192.168.1.50/Radio /mnt/radio-library cifs credentials=/etc/radio-library.credentials,ro,uid=10001,gid=10001,forceuid,forcegid,file_mode=0440,dir_mode=0550,_netdev,nofail,x-systemd.automount 0 0
+```
+
+This mounts the share read-only, presents ownership matching the container user, and makes systemd mount it on access after reboot. `nofail` allows Debian to boot if the server is unavailable. Server-side permissions still apply. For share names containing spaces, use `\040` in the fstab entry. See Debian's [mount.cifs documentation](https://manpages.debian.org/trixie/cifs-utils/mount.cifs.8.en.html) for credentials and permission options.
+
+Load and test the mount before starting Docker containers:
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl start 'mnt-radio\x2dlibrary.automount'
+sudo ls -la /mnt/radio-library/
+findmnt -t cifs --target /mnt/radio-library
+```
+
+Confirm `findmnt` shows the remote CIFS source, then check that the expected show directories are present. From the project directory, add or update this entry in `.env`:
+
+```dotenv
+PODCAST_DIRECTORY=/mnt/radio-library
+```
+
+If the share contains a `Podcasts` subdirectory holding the shows, use `/mnt/radio-library/Podcasts` instead. Keep `feed.root_directory = "/podcasts"` in `config.toml`; that is the path inside the container. Start the app:
+
+```sh
+docker compose up -d --build
+docker compose logs -f
+```
+
+If you previously exported `PODCAST_DIRECTORY` in your shell, run `unset PODCAST_DIRECTORY` first so the `.env` value takes effect.
+
+### Ensure the Share Mounts Before Docker Starts
+
+The Compose restart policy starts the container automatically on boot. To ensure Docker waits for the actual share mount before restoring containers, run `sudo systemctl edit docker.service` and add:
+
+```ini
+[Unit]
+RequiresMountsFor=/mnt/radio-library
+```
+
+Then apply the dependency:
+
+```sh
+sudo systemctl daemon-reload
+```
+
+This affects the **entire Docker daemon**: at subsequent starts, Docker requires the share to mount successfully. Debian can still boot without the share, but Docker will fail to start until it becomes available. Restarting Docker now would interrupt running containers, so apply it at your next planned restart or reboot. systemd documents this ordering in [RequiresMountsFor](https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html#RequiresMountsFor=).
+
+After reboot, verify with `sudo ls /mnt/radio-library/`, `findmnt -t cifs --target /mnt/radio-library`, and `docker compose ps`. If the share was unavailable during boot, restore network/server access, then run:
+
+```sh
+sudo systemctl start 'mnt-radio\x2dlibrary.mount'
+sudo systemctl start docker
+```
+
+If you unmount and remount the share while the container is running, recreate the container afterward with `docker compose up -d --force-recreate` so its bind mount uses the current filesystem. The host mount is read-only as well as the Compose mount; maintenance that writes metadata or tags requires making both writable and granting write access on the server.
+
 ## Setup
 
 ```sh
