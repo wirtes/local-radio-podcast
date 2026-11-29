@@ -2,6 +2,71 @@
 
 A small Python app that turns a root folder of MP3 directories into private podcast RSS feeds for your local network.
 
+## Docker Quick Start
+
+Install Docker with the Compose plugin on your host, then run these commands from this repository:
+
+```sh
+cp config.example.toml config.toml
+```
+
+Edit `config.toml`. Set `server.base_url` to the host's LAN address and published port, and set `feed.root_directory` to the **container** path `/podcasts`:
+
+```toml
+[server]
+base_url = "http://192.168.1.25:8000"
+
+[feed]
+root_directory = "/podcasts"
+timezone = "America/Denver"
+```
+
+Keep any other title, author, password, or feed settings you want from the example. Start the container with the absolute path to your existing podcast library:
+
+```sh
+export PODCAST_DIRECTORY="/absolute/path/to/Local Podcasts"
+docker compose up -d --build
+docker compose logs -f
+```
+
+Open `http://YOUR_HOST_LAN_IP:8000/`. Allow TCP port 8000 through the host firewall if needed. The container restarts automatically when Docker starts. Set `PODCAST_DIRECTORY` in your shell for subsequent Compose commands, or save `PODCAST_DIRECTORY="/absolute/path/to/Local Podcasts"` in a `.env` file beside `compose.yaml`.
+
+Required host mounts:
+
+| Host path | Container path | Access | Purpose |
+| --- | --- | --- | --- |
+| `./config.toml` (existing file) | `/config/config.toml` | Read only | Server and feed configuration |
+| `$PODCAST_DIRECTORY` (existing directory) | `/podcasts` | Read only | Show folders, audio, artwork, and `_info.yaml` metadata |
+
+Every immediate directory under the library becomes a show, as in the example below. No database or additional persistent volume is required. Library updates on the host are visible automatically; restart after changing configuration with `docker compose restart`. The process runs as UID/GID `10001:10001`; make sure that user can read the mounted files and traverse their directories. On Linux you can run with your host user's IDs using `docker compose run --rm --user "$(id -u):$(id -g)" --service-ports podcast` if the library is private to that user.
+
+The image uses Gunicorn and listens on container port 8000; `server.host` and `server.port` apply only to the Python development server. To publish a different host port, change the Compose mapping (for example, `8080:8000`) and update `server.base_url` to match.
+
+To run without Compose:
+
+```sh
+docker build -t local-radio-podcast:local .
+docker run -d --name local-radio-podcast --restart unless-stopped \
+  -p 8000:8000 \
+  --mount "type=bind,source=$(pwd)/config.toml,target=/config/config.toml,readonly" \
+  --mount "type=bind,source=$PODCAST_DIRECTORY,target=/podcasts,readonly" \
+  local-radio-podcast:local
+```
+
+Run read-only maintenance commands through the same mounts:
+
+```sh
+docker compose run --rm podcast python app.py diagnose --podcast "Morning Show"
+docker compose run --rm podcast python app.py repair-tags
+docker compose run --rm podcast python scripts/create_info_yaml.py --config /config/config.toml --dry-run
+```
+
+To write tags or create metadata, first change the `/podcasts` mount to `read_only: false` in `compose.yaml` and ensure the container user has write permission. Then run the appropriate command with `--write` (tag repair) or without `--dry-run` (metadata creation). Restore the read-only mount afterward and run `docker compose up -d` to apply it to the server.
+
+Stop and remove the container with `docker compose down`; the host library and configuration remain in place.
+
+If your library uses symlinks, mount their targets at the paths those links resolve to inside the container as well. Podcast IDs and episode GUIDs are derived from absolute paths: moving an existing installation to `/podcasts` changes those IDs and feed URLs, so clients may need to resubscribe and may download episodes again. To preserve IDs, mount the library at its previous absolute path inside the container and use that path for `feed.root_directory` and the Compose mount target instead of `/podcasts`.
+
 ## Setup
 
 ```sh

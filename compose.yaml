@@ -1,0 +1,20 @@
+services:
+  podcast:
+    build: .
+    image: local-radio-podcast:local
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - type: bind
+        source: ./config.toml
+        target: /config/config.toml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PODCAST_DIRECTORY:?Set PODCAST_DIRECTORY to your absolute podcast directory}
+        target: /podcasts
+        read_only: true
+        bind:
+          create_host_path: false
