@@ -643,6 +643,9 @@ station: TBD
 tags:
   - To Be Cataloged
 
+# Local publish time for date-only episode filenames, in 24-hour HH:MM format.
+publish_time: "00:00"
+
 notes: |
   Free text.
 """,
@@ -750,14 +753,24 @@ root_directory = "{library_dir}"
                     "Wed, 04 Mar 2026 00:00:00 -0700",
                 )
 
-    def test_feed_publish_time_sets_date_only_episode_time(self) -> None:
+    def test_podcast_info_publish_time_sets_date_only_episode_time(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             library_dir = root / "library"
-            audio_dir = library_dir / "Radio Rips"
-            audio_dir.mkdir(parents=True)
-            episode = audio_dir / "2026-07-01 Modern Jetset.mp3"
-            episode.write_bytes(b"audio")
+            morning_dir = library_dir / "Morning Show"
+            evening_dir = library_dir / "Evening Show"
+            morning_dir.mkdir(parents=True)
+            evening_dir.mkdir()
+            (morning_dir / "2026-07-01 Morning Show.mp3").write_bytes(b"morning")
+            (evening_dir / "2026-07-01 Evening Show.mp3").write_bytes(b"evening")
+            (morning_dir / "_info.yaml").write_text(
+                'tags: ["Music"]\npublish_time: "07:00"\n',
+                encoding="utf-8",
+            )
+            (evening_dir / "_info.yaml").write_text(
+                'tags: ["News"]\npublish_time: "21:30"\n',
+                encoding="utf-8",
+            )
 
             config = root / "config.toml"
             config.write_text(
@@ -772,7 +785,6 @@ title = "Kitchen Radio"
 description = "Local shows"
 author = "KVCU"
 timezone = "America/Denver"
-publish_time = "07:00"
 root_directory = "{library_dir}"
 """,
                 encoding="utf-8",
@@ -782,17 +794,24 @@ root_directory = "{library_dir}"
                 flask_app = create_app(config)
                 client = flask_app.test_client()
                 index_response = client.get("/")
-                feed_path = self._feed_input_path_for(index_response.data.decode(), "Radio Rips")
+                index_html = index_response.data.decode()
+                morning_feed_path = self._feed_input_path_for(index_html, "Morning Show")
+                evening_feed_path = self._feed_input_path_for(index_html, "Evening Show")
 
-                feed_response = client.get(feed_path)
-                self.assertEqual(feed_response.status_code, 200)
+                morning_response = client.get(morning_feed_path)
+                evening_response = client.get(evening_feed_path)
+                self.assertEqual(morning_response.status_code, 200)
+                self.assertEqual(evening_response.status_code, 200)
 
-                rss = ET.fromstring(feed_response.data)
-                item = rss.find("./channel/item")
-                self.assertIsNotNone(item)
+                morning_rss = ET.fromstring(morning_response.data)
+                evening_rss = ET.fromstring(evening_response.data)
                 self.assertEqual(
-                    item.findtext("pubDate"),
+                    morning_rss.findtext("./channel/item/pubDate"),
                     "Wed, 01 Jul 2026 07:00:00 -0600",
+                )
+                self.assertEqual(
+                    evening_rss.findtext("./channel/item/pubDate"),
+                    "Wed, 01 Jul 2026 21:30:00 -0600",
                 )
 
     def test_m4a_files_are_published_as_podcast_episodes(self) -> None:

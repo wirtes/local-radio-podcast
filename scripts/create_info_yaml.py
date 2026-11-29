@@ -19,6 +19,9 @@ station: TBD
 tags:
   - To Be Cataloged
 
+# Local publish time for date-only episode filenames, in 24-hour HH:MM format.
+publish_time: "00:00"
+
 notes: |
   Free text.
 """

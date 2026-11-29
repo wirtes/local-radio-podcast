@@ -121,11 +121,15 @@ station: TBD
 tags:
   - To Be Cataloged
 
+# Local publish time for date-only episode filenames, in 24-hour HH:MM format.
+publish_time: "07:00"
+
 notes: |
   Free text.
 ```
 
 Tags from `_info.yaml` appear on the homepage and can be used to filter the podcast list.
+Set `publish_time` in each podcast's `_info.yaml` to that show's local airtime, such as `"07:00"` for a 7am show or `"21:00"` for a 9pm show.
 
 ## Repair MP3 Tags
 
@@ -318,7 +322,7 @@ sudo ufw allow 8000/tcp
 - The first `.jpg` file in each podcast directory's top level is used as that podcast's cover image.
 - Episode dates are read first from filenames that start with `YYYY-MM-DD`, such as `2026-03-04 Modern Jetset.mp3`.
 - RSS `pubDate` values use `feed.timezone` from `config.toml`; set it to `America/Denver` for Mountain Time.
-- Date-only episode filenames use `feed.publish_time` as their local RSS `pubDate` time; set it to `07:00` for 7am shows.
+- Date-only episode filenames use each podcast's `_info.yaml` `publish_time` as their local RSS `pubDate` time. If a podcast does not set one, `feed.publish_time` is used as a fallback, defaulting to midnight.
 - RSS items are sorted newest-first by filename date, then ID3 date metadata, then file modification time.
 - Episode title, artist, album, date, comment/description, duration, and file size are read from MP3 metadata.
 - When MP3 title metadata is missing or only repeats the filename, the filename becomes the episode title.

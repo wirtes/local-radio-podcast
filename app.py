@@ -30,7 +30,6 @@ DEFAULT_ENTRIES_PER_PAGE = 10
 ALL_SHOWS_PER_PAGE = "all"
 IGNORED_PODCAST_DIRECTORY_NAMES = {"__pycache__", ".venv", "venv", "env", "tests"}
 PODCAST_INFO_FILENAME = "_info.yaml"
-PODCAST_INFO_CACHE: dict[Path, tuple[int | None, tuple[str, ...]]] = {}
 AUDIO_FILE_EXTENSIONS = {
     ".aac",
     ".aif",
@@ -77,6 +76,7 @@ class Podcast:
     image_path: Path | None
     show_info: str | None = None
     tags: tuple[str, ...] = ()
+    publish_time: time | None = None
 
 
 @dataclass(frozen=True)
@@ -100,6 +100,15 @@ class Episode:
         hours, remainder = divmod(self.duration_seconds, 3600)
         minutes, seconds = divmod(remainder, 60)
         return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+
+
+@dataclass(frozen=True)
+class PodcastInfo:
+    tags: tuple[str, ...] = ()
+    publish_time: time | None = None
+
+
+PODCAST_INFO_CACHE: dict[Path, tuple[int | None, PodcastInfo]] = {}
 
 
 @dataclass(frozen=True)
@@ -150,7 +159,7 @@ def load_config(path: Path) -> AppConfig:
         raise ValueError(
             f"Unknown feed.timezone: {timezone_name}. Use an IANA timezone like America/Denver."
         ) from exc
-    publish_time = parse_publish_time(str(feed.get("publish_time", "00:00")))
+    publish_time = parse_publish_time(str(feed.get("publish_time", "00:00")), "feed.publish_time")
 
     return AppConfig(
         title=str(feed.get("title", "Local MP3 Podcasts")),
@@ -172,12 +181,12 @@ def load_config(path: Path) -> AppConfig:
     )
 
 
-def parse_publish_time(raw_time: str) -> time:
+def parse_publish_time(raw_time: str, field_name: str) -> time:
     try:
         return time.fromisoformat(raw_time)
     except ValueError as exc:
         raise ValueError(
-            f"Invalid feed.publish_time: {raw_time}. Use HH:MM, such as 07:00."
+            f"Invalid {field_name}: {raw_time}. Use HH:MM, such as 07:00."
         ) from exc
 
 
@@ -376,7 +385,7 @@ def create_app(config_path: str | Path | None = None) -> Flask:
         page = parse_page(request.args.get("page"))
         pagination = paginate(len(episode_paths), page, per_page)
         visible_paths = episode_paths[pagination.start_index:pagination.end_index]
-        episodes = [read_episode(path, config) for path in visible_paths]
+        episodes = [read_episode(path, config, podcast) for path in visible_paths]
         body = build_podcast_html(config, podcast, episodes, pagination=pagination)
         return Response(body, mimetype="text/html")
 
@@ -963,7 +972,7 @@ def scan_podcast_candidates(config: AppConfig) -> list[Path]:
 
 
 def build_podcast(config: AppConfig, path: Path) -> Podcast:
-    tags = read_podcast_info_tags(path)
+    podcast_info = read_podcast_info(path)
     return Podcast(
         id=podcast_id(path),
         path=path,
@@ -971,7 +980,8 @@ def build_podcast(config: AppConfig, path: Path) -> Podcast:
         description=f"{config.description} ({path.name})",
         image_path=find_podcast_image(path),
         show_info=find_podcast_show_info(config, path),
-        tags=tags,
+        tags=podcast_info.tags,
+        publish_time=podcast_info.publish_time,
     )
 
 
@@ -991,6 +1001,10 @@ def collect_podcast_tags(paths: list[Path]) -> tuple[str, ...]:
 
 
 def read_podcast_info_tags(podcast_path: Path) -> tuple[str, ...]:
+    return read_podcast_info(podcast_path).tags
+
+
+def read_podcast_info(podcast_path: Path) -> PodcastInfo:
     info_path = podcast_path / PODCAST_INFO_FILENAME
     try:
         mtime_ns = info_path.stat().st_mtime_ns
@@ -1001,16 +1015,44 @@ def read_podcast_info_tags(podcast_path: Path) -> tuple[str, ...]:
     if cached and cached[0] == mtime_ns:
         return cached[1]
 
+    podcast_info = PodcastInfo()
     if mtime_ns is None:
-        tags: tuple[str, ...] = ()
+        podcast_info = PodcastInfo()
     else:
         try:
-            tags = parse_info_yaml_tags(info_path.read_text(encoding="utf-8", errors="replace"))
+            podcast_info = parse_podcast_info_yaml(
+                info_path.read_text(encoding="utf-8", errors="replace")
+            )
         except OSError:
-            tags = ()
+            podcast_info = PodcastInfo()
 
-    PODCAST_INFO_CACHE[info_path] = (mtime_ns, tags)
-    return tags
+    PODCAST_INFO_CACHE[info_path] = (mtime_ns, podcast_info)
+    return podcast_info
+
+
+def parse_podcast_info_yaml(text: str) -> PodcastInfo:
+    raw_publish_time = parse_info_yaml_scalar(text, "publish_time")
+    publish_time = (
+        parse_publish_time(raw_publish_time, "_info.yaml publish_time")
+        if raw_publish_time
+        else None
+    )
+    return PodcastInfo(tags=parse_info_yaml_tags(text), publish_time=publish_time)
+
+
+def parse_info_yaml_scalar(text: str, key: str) -> str | None:
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        match = re.match(rf"^{re.escape(key)}\s*:\s*(?P<value>.*)$", stripped)
+        if not match:
+            continue
+        value = strip_yaml_comment(match.group("value")).strip()
+        if not value:
+            return None
+        return unquote_yaml_scalar(value)
+    return None
 
 
 def parse_info_yaml_tags(text: str) -> tuple[str, ...]:
@@ -1141,14 +1183,16 @@ def is_visible_podcast_candidate(path: Path) -> bool:
 def scan_episodes(config: AppConfig, podcast: Podcast) -> list[Episode]:
     episodes: list[Episode] = []
     for path in find_audio_files(podcast.path):
-        episodes.append(read_episode(path, config))
+        episodes.append(read_episode(path, config, podcast))
     return sorted(episodes, key=lambda episode: episode.pubdate, reverse=True)
 
 
 def scan_episode_paths(config: AppConfig, podcast: Podcast) -> list[Path]:
     return sorted(
         find_audio_files(podcast.path),
-        key=lambda path: episode_path_sort_key(path, config.timezone, config.publish_time),
+        key=lambda path: episode_path_sort_key(
+            path, config.timezone, podcast_publish_time(config, podcast)
+        ),
         reverse=True,
     )
 
@@ -1238,11 +1282,11 @@ def find_files_by_extension(root: Path, extensions: set[str]) -> list[Path]:
 def find_episode(config: AppConfig, podcast: Podcast, episode_id_value: str) -> Episode | None:
     for path in find_audio_files(podcast.path):
         if episode_id(path) == episode_id_value:
-            return read_episode(path, config)
+            return read_episode(path, config, podcast)
     return None
 
 
-def read_episode(path: Path, config: AppConfig) -> Episode:
+def read_episode(path: Path, config: AppConfig, podcast: Podcast | None = None) -> Episode:
     stat = path.stat()
     metadata = read_audio_metadata(path)
     filename_metadata = read_filename_metadata(path)
@@ -1258,7 +1302,7 @@ def read_episode(path: Path, config: AppConfig) -> Episode:
         filename_metadata.get("date") or metadata.get("date"),
         stat.st_mtime,
         config.timezone,
-        config.publish_time,
+        podcast_publish_time(config, podcast),
     )
     duration_seconds = metadata.get("duration_seconds")
 
@@ -1275,6 +1319,12 @@ def read_episode(path: Path, config: AppConfig) -> Episode:
         size=stat.st_size,
         modified_ns=stat.st_mtime_ns,
     )
+
+
+def podcast_publish_time(config: AppConfig, podcast: Podcast | None) -> time:
+    if podcast and podcast.publish_time is not None:
+        return podcast.publish_time
+    return config.publish_time
 
 
 def read_audio_metadata(path: Path) -> dict[str, Any]:
