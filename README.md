@@ -14,7 +14,7 @@ Edit `config.toml`. Set `server.base_url` to the host's LAN address and publishe
 
 ```toml
 [server]
-base_url = "http://192.168.1.25:8000"
+base_url = "http://192.168.1.25:8020"
 
 [feed]
 root_directory = "/podcasts"
@@ -29,7 +29,7 @@ docker compose up -d --build
 docker compose logs -f
 ```
 
-Open `http://YOUR_HOST_LAN_IP:8000/`. Allow TCP port 8000 through the host firewall if needed. The container restarts automatically when Docker starts. Set `PODCAST_DIRECTORY` in your shell for subsequent Compose commands, or save `PODCAST_DIRECTORY="/absolute/path/to/Local Podcasts"` in a `.env` file beside `compose.yaml`.
+Open `http://YOUR_HOST_LAN_IP:8020/`. Allow TCP port 8020 through the host firewall if needed. The container restarts automatically when Docker starts. Set `PODCAST_DIRECTORY` in your shell for subsequent Compose commands, or save `PODCAST_DIRECTORY="/absolute/path/to/Local Podcasts"` in a `.env` file beside `compose.yaml`.
 
 Required host mounts:
 
@@ -40,14 +40,14 @@ Required host mounts:
 
 Every immediate directory under the library becomes a show, as in the example below. No database or additional persistent volume is required. Library updates on the host are visible automatically; restart after changing configuration with `docker compose restart`. The process runs as UID/GID `10001:10001`; make sure that user can read the mounted files and traverse their directories. On Linux you can run with your host user's IDs using `docker compose run --rm --user "$(id -u):$(id -g)" --service-ports podcast` if the library is private to that user.
 
-The image uses Gunicorn and listens on container port 8000; `server.host` and `server.port` apply only to the Python development server. To publish a different host port, change the Compose mapping (for example, `8080:8000`) and update `server.base_url` to match.
+The image uses Gunicorn and listens on container port 8020; `server.host` and `server.port` apply only to the Python development server. To publish a different host port, change the Compose mapping (for example, `8080:8020`) and update `server.base_url` to match.
 
 To run without Compose:
 
 ```sh
 docker build -t local-radio-podcast:local .
 docker run -d --name local-radio-podcast --restart unless-stopped \
-  -p 8000:8000 \
+  -p 8020:8020 \
   --mount "type=bind,source=$(pwd)/config.toml,target=/config/config.toml,readonly" \
   --mount "type=bind,source=$PODCAST_DIRECTORY,target=/podcasts,readonly" \
   local-radio-podcast:local
@@ -78,7 +78,7 @@ cp config.example.toml config.toml
 
 Edit `config.toml`:
 
-- Set `server.base_url` to this computer's LAN URL, such as `http://192.168.1.25:8000`.
+- Set `server.base_url` to this computer's LAN URL, such as `http://192.168.1.25:8020`.
 - Set `feed.root_directory` to the folder that contains your podcast folders.
 - Adjust the library title, description, and author.
 - Optionally set `server.main_page_password` to require a shared password for the homepage only.
@@ -106,13 +106,13 @@ ipconfig getifaddr en0
 ## Run
 
 ```sh
-.venv/bin/flask --app app run --host 0.0.0.0 --port 8000
+.venv/bin/flask --app app run --host 0.0.0.0 --port 8020
 ```
 
 Then open:
 
 ```text
-http://YOUR_LAN_IP:8000/
+http://YOUR_LAN_IP:8020/
 ```
 
 The homepage shows podcast cards. Click a podcast title to open a pretty HTML episode page with audio players, or copy the raw `feed.xml` URL from the card.
@@ -130,7 +130,7 @@ File -> Follow a Show by URL...
 Enter:
 
 ```text
-http://YOUR_LAN_IP:8000/podcasts/PODCAST_ID/feed.xml
+http://YOUR_LAN_IP:8020/podcasts/PODCAST_ID/feed.xml
 ```
 
 The homepage lists the feed URL for each podcast folder.
@@ -293,9 +293,9 @@ Set `server.base_url` to the Debian machine's LAN URL and `feed.root_directory` 
 
 ```toml
 [server]
-base_url = "http://YOUR_DEBIAN_LAN_IP:8000"
+base_url = "http://YOUR_DEBIAN_LAN_IP:8020"
 host = "0.0.0.0"
-port = 8000
+port = 8020
 
 [feed]
 root_directory = "/path/to/your/podcast/root"
@@ -311,13 +311,13 @@ Test it manually:
 
 ```sh
 cd /home/YOUR_USER/code/local-radio-podcast
-.venv/bin/flask --app app run --host 0.0.0.0 --port 8000
+.venv/bin/flask --app app run --host 0.0.0.0 --port 8020
 ```
 
 Then open:
 
 ```text
-http://YOUR_DEBIAN_LAN_IP:8000/
+http://YOUR_DEBIAN_LAN_IP:8020/
 ```
 
 Stop the manual server with `Ctrl+C`.
@@ -341,7 +341,7 @@ Type=simple
 User=YOUR_USER
 Group=YOUR_USER
 WorkingDirectory=/home/YOUR_USER/code/local-radio-podcast
-ExecStart=/home/YOUR_USER/code/local-radio-podcast/.venv/bin/flask --app app run --host 0.0.0.0 --port 8000
+ExecStart=/home/YOUR_USER/code/local-radio-podcast/.venv/bin/flask --app app run --host 0.0.0.0 --port 8020
 Restart=always
 RestartSec=5
 
@@ -372,7 +372,7 @@ journalctl -u local-radio-podcast -f
 If a firewall is enabled, allow the app port:
 
 ```sh
-sudo ufw allow 8000/tcp
+sudo ufw allow 8020/tcp
 ```
 
 ## Behavior

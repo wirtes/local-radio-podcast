@@ -101,9 +101,9 @@ class PodcastServerTest(unittest.TestCase):
             config.write_text(
                 f"""
 [server]
-base_url = "http://127.0.0.1:8000"
+base_url = "http://127.0.0.1:8020"
 host = "127.0.0.1"
-port = 8000
+port = 8020
 
 [feed]
 title = "Kitchen Radio"
@@ -204,13 +204,13 @@ root_directory = "{library_dir}"
                 self.assertEqual(guid.attrib["isPermaLink"], "false")
                 self.assertTrue(guid.text.startswith("local-radio-podcast:"))
 
-                audio_response = client.get(enclosure.attrib["url"].replace("http://127.0.0.1:8000", ""))
+                audio_response = client.get(enclosure.attrib["url"].replace("http://127.0.0.1:8020", ""))
                 self.assertEqual(audio_response.status_code, 200)
                 self._assert_uncached(audio_response)
                 self.assertEqual(audio_response.data, mp3.read_bytes())
                 audio_response.close()
 
-                cover_path = image.findtext("url").replace("http://127.0.0.1:8000", "")
+                cover_path = image.findtext("url").replace("http://127.0.0.1:8020", "")
                 cover_response = client.get(cover_path)
                 self.assertEqual(cover_response.status_code, 200)
                 self._assert_cached_artwork(cover_response)
@@ -248,9 +248,9 @@ root_directory = "{library_dir}"
             config.write_text(
                 f"""
 [server]
-base_url = "http://127.0.0.1:8000"
+base_url = "http://127.0.0.1:8020"
 host = "127.0.0.1"
-port = 8000
+port = 8020
 
 [feed]
 title = "Kitchen Radio"
@@ -292,9 +292,9 @@ root_directory = "{library_dir}"
             config.write_text(
                 f"""
 [server]
-base_url = "http://127.0.0.1:8000"
+base_url = "http://127.0.0.1:8020"
 host = "127.0.0.1"
-port = 8000
+port = 8020
 main_page_password = "secret"
 
 [feed]
@@ -326,7 +326,7 @@ root_directory = "{library_dir}"
                 enclosure = rss.find("./channel/item/enclosure")
                 self.assertIsNotNone(enclosure)
 
-                audio_response = client.get(enclosure.attrib["url"].replace("http://127.0.0.1:8000", ""))
+                audio_response = client.get(enclosure.attrib["url"].replace("http://127.0.0.1:8020", ""))
                 self.assertEqual(audio_response.status_code, 200)
                 self.assertEqual(audio_response.data, mp3.read_bytes())
                 audio_response.close()
@@ -354,9 +354,9 @@ root_directory = "{library_dir}"
             config.write_text(
                 f"""
 [server]
-base_url = "http://127.0.0.1:8000"
+base_url = "http://127.0.0.1:8020"
 host = "127.0.0.1"
-port = 8000
+port = 8020
 main_page_password = "secret"
 
 [feed]
@@ -389,9 +389,9 @@ root_directory = "{library_dir}"
             config.write_text(
                 f"""
 [server]
-base_url = "http://127.0.0.1:8000"
+base_url = "http://127.0.0.1:8020"
 host = "127.0.0.1"
-port = 8000
+port = 8020
 
 [feed]
 title = "Kitchen Radio"
@@ -460,9 +460,9 @@ root_directory = "{library_dir}"
             config.write_text(
                 f"""
 [server]
-base_url = "http://127.0.0.1:8000"
+base_url = "http://127.0.0.1:8020"
 host = "127.0.0.1"
-port = 8000
+port = 8020
 
 [feed]
 title = "Kitchen Radio"
@@ -539,9 +539,9 @@ root_directory = "{library_dir}"
             config.write_text(
                 f"""
 [server]
-base_url = "http://127.0.0.1:8000"
+base_url = "http://127.0.0.1:8020"
 host = "127.0.0.1"
-port = 8000
+port = 8020
 
 [feed]
 title = "Kitchen Radio"
@@ -612,9 +612,9 @@ root_directory = "{library_dir}"
             config.write_text(
                 f"""
 [server]
-base_url = "http://127.0.0.1:8000"
+base_url = "http://127.0.0.1:8020"
 host = "127.0.0.1"
-port = 8000
+port = 8020
 
 [feed]
 title = "Kitchen Radio"
@@ -671,9 +671,9 @@ notes: |
             config.write_text(
                 f"""
 [server]
-base_url = "http://127.0.0.1:8000"
+base_url = "http://127.0.0.1:8020"
 host = "127.0.0.1"
-port = 8000
+port = 8020
 
 [feed]
 title = "Kitchen Radio"
@@ -719,9 +719,9 @@ root_directory = "{library_dir}"
             config.write_text(
                 f"""
 [server]
-base_url = "http://127.0.0.1:8000"
+base_url = "http://127.0.0.1:8020"
 host = "127.0.0.1"
-port = 8000
+port = 8020
 
 [feed]
 title = "Kitchen Radio"
@@ -776,9 +776,9 @@ root_directory = "{library_dir}"
             config.write_text(
                 f"""
 [server]
-base_url = "http://127.0.0.1:8000"
+base_url = "http://127.0.0.1:8020"
 host = "127.0.0.1"
-port = 8000
+port = 8020
 
 [feed]
 title = "Kitchen Radio"
@@ -827,9 +827,9 @@ root_directory = "{library_dir}"
             config.write_text(
                 f"""
 [server]
-base_url = "http://127.0.0.1:8000"
+base_url = "http://127.0.0.1:8020"
 host = "127.0.0.1"
-port = 8000
+port = 8020
 
 [feed]
 title = "Kitchen Radio"
@@ -858,7 +858,7 @@ root_directory = "{library_dir}"
                 self.assertEqual(enclosure.attrib["type"], "audio/mp4")
                 self.assertIn("/2026-06-01-The-Starlight-Motel.m4a?v=", enclosure.attrib["url"])
 
-                audio_response = client.get(enclosure.attrib["url"].replace("http://127.0.0.1:8000", ""))
+                audio_response = client.get(enclosure.attrib["url"].replace("http://127.0.0.1:8020", ""))
                 self.assertEqual(audio_response.status_code, 200)
                 self.assertEqual(audio_response.mimetype, "audio/mp4")
                 self.assertEqual(audio_response.data, m4a.read_bytes())
@@ -881,9 +881,9 @@ root_directory = "{library_dir}"
             config.write_text(
                 f"""
 [server]
-base_url = "http://127.0.0.1:8000"
+base_url = "http://127.0.0.1:8020"
 host = "127.0.0.1"
-port = 8000
+port = 8020
 
 [feed]
 title = "Kitchen Radio"
@@ -918,9 +918,9 @@ root_directory = "{library_dir}"
             config.write_text(
                 f"""
 [server]
-base_url = "http://127.0.0.1:8000"
+base_url = "http://127.0.0.1:8020"
 host = "127.0.0.1"
-port = 8000
+port = 8020
 
 [feed]
 title = "Kitchen Radio"
@@ -957,9 +957,9 @@ root_directory = "{library_dir}"
             config.write_text(
                 f"""
 [server]
-base_url = "http://127.0.0.1:8000"
+base_url = "http://127.0.0.1:8020"
 host = "127.0.0.1"
-port = 8000
+port = 8020
 
 [feed]
 title = "Kitchen Radio"
@@ -1069,9 +1069,9 @@ root_directory = "{library_dir}"
             config.write_text(
                 f"""
 [server]
-base_url = "http://127.0.0.1:8000"
+base_url = "http://127.0.0.1:8020"
 host = "127.0.0.1"
-port = 8000
+port = 8020
 
 [feed]
 title = "Kitchen Radio"
@@ -1108,9 +1108,9 @@ root_directory = "{library_dir}"
             config.write_text(
                 f"""
 [server]
-base_url = "http://127.0.0.1:8000"
+base_url = "http://127.0.0.1:8020"
 host = "127.0.0.1"
-port = 8000
+port = 8020
 
 [feed]
 title = "Kitchen Radio"
@@ -1140,9 +1140,9 @@ root_directory = "{library_dir}"
             config.write_text(
                 f"""
 [server]
-base_url = "http://127.0.0.1:8000"
+base_url = "http://127.0.0.1:8020"
 host = "127.0.0.1"
-port = 8000
+port = 8020
 
 [feed]
 title = "Kitchen Radio"
@@ -1170,9 +1170,9 @@ root_directory = "{library_dir}"
             config.write_text(
                 f"""
 [server]
-base_url = "http://127.0.0.1:8000"
+base_url = "http://127.0.0.1:8020"
 host = "127.0.0.1"
-port = 8000
+port = 8020
 
 [feed]
 title = "Kitchen Radio"
@@ -1201,9 +1201,9 @@ root_directory = "{library_dir}"
             config.write_text(
                 f"""
 [server]
-base_url = "http://127.0.0.1:8000"
+base_url = "http://127.0.0.1:8020"
 host = "127.0.0.1"
-port = 8000
+port = 8020
 
 [feed]
 title = "Kitchen Radio"
@@ -1233,7 +1233,7 @@ root_directory = "{library_dir}"
 
     def _first_link_for(self, html: str, title: str) -> str:
         match = re.search(
-            rf'<a class="link-dark text-decoration-none" href="http://127\.0\.0\.1:8000(?P<path>[^"]+)">{re.escape(title)}</a>',
+            rf'<a class="link-dark text-decoration-none" href="http://127\.0\.0\.1:8020(?P<path>[^"]+)">{re.escape(title)}</a>',
             html,
         )
         self.assertIsNotNone(match)
@@ -1241,12 +1241,12 @@ root_directory = "{library_dir}"
 
     def _feed_input_path_for(self, html: str, title: str) -> str:
         title_match = re.search(
-            rf'<a class="link-dark text-decoration-none" href="http://127\.0\.0\.1:8000[^"]+">{re.escape(title)}</a>',
+            rf'<a class="link-dark text-decoration-none" href="http://127\.0\.0\.1:8020[^"]+">{re.escape(title)}</a>',
             html,
         )
         self.assertIsNotNone(title_match)
         title_at = title_match.start()
-        match = re.search(r'<input[^>]+value="http://127\.0\.0\.1:8000(?P<path>[^"]+)"', html[title_at:])
+        match = re.search(r'<input[^>]+value="http://127\.0\.0\.1:8020(?P<path>[^"]+)"', html[title_at:])
         self.assertIsNotNone(match)
         return match.group("path")
 

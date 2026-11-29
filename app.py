@@ -174,7 +174,7 @@ def load_config(path: Path) -> AppConfig:
         root_directory=root_directory,
         base_url=server.get("base_url") or None,
         host=str(server.get("host", "0.0.0.0")),
-        port=int(server.get("port", 8000)),
+        port=int(server.get("port", 8020)),
         main_page_password=os.environ.get("MAIN_PAGE_PASSWORD")
         or server.get("main_page_password")
         or None,
